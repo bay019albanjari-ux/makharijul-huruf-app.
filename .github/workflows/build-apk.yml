@@ -14,16 +14,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Flutter project
-        run: |
-          unzip -q makharij_app.zip -d project
-          PROJECT_DIR=$(find project -name pubspec.yaml -printf '%h\n' | head -n 1)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "pubspec.yaml tidak ditemukan"
-            exit 1
-          fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -35,16 +25,50 @@ jobs:
         with:
           channel: stable
 
+      - name: Extract Flutter project
+        run: |
+          unzip -q makharij_app.zip -d project
+          PROJECT_DIR=$(find project -name pubspec.yaml -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "pubspec.yaml tidak ditemukan"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+
+      - name: Create Android project
+        run: |
+          flutter create \
+            --platforms=android \
+            --org id.co.alharamain \
+            --project-name makharij_app \
+            generated_app
+
+      - name: Copy application files
+        run: |
+          rsync -a \
+            --exclude='/android/' \
+            --exclude='/ios/' \
+            --exclude='/web/' \
+            --exclude='/windows/' \
+            --exclude='/linux/' \
+            --exclude='/macos/' \
+            --exclude='/.dart_tool/' \
+            --exclude='/build/' \
+            "$PROJECT_DIR/" generated_app/
+
       - name: Install dependencies
-        working-directory: ${{ env.PROJECT_DIR }}
+        working-directory: generated_app
         run: flutter pub get
 
       - name: Build Android APK
-        working-directory: ${{ env.PROJECT_DIR }}
+        working-directory: generated_app
         run: flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: makharijul-huruf-apk
-          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          path: generated_app/build/app/outputs/flutter-apk/app-release.apk
+          
